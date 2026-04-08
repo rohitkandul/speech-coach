@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Speech Coach">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0a0a0f">
+  <title>Speech Coach</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙</text></svg>">
+  <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiU3BlZWNoIENvYWNoIiwic2hvcnRfbmFtZSI6IkNvYWNoIiwic3RhcnRfdXJsIjoiLiIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiMwYTBhMGYiLCJ0aGVtZV9jb2xvciI6IiMwYTBhMGYifQ==">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #14141f;
+      --surface2: #1e1e2e;
+      --border: #2a2a3e;
+      --text: #e8e8f0;
+      --text-dim: #8888a0;
+      --accent: #6ee7b7;
+      --accent-dim: #2d6b54;
+      --red: #f87171;
+      --orange: #fbbf24;
+      --blue: #60a5fa;
+      --radius: 16px;
+      --safe-top: env(safe-area-inset-top, 20px);
+      --safe-bot: env(safe-area-inset-bottom, 20px);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      height: 100%; display: flex; flex-direction: column;
+      padding-top: var(--safe-top); padding-bottom: var(--safe-bot);
+    }
+
+    /* ── Header ──────────────────────── */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px 12px; flex-shrink: 0;
+    }
+    .header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+    .header h1 span { color: var(--accent); }
+    .header-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      width: 40px; height: 40px; border: 1px solid var(--border);
+      border-radius: 12px; background: var(--surface);
+      color: var(--text-dim); display: flex; align-items: center;
+      justify-content: center; cursor: pointer; transition: all .2s;
+    }
+    .icon-btn:hover, .icon-btn.active { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Screens ─────────────────────── */
+    .screen {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      display: none; flex-direction: column;
+    }
+    .screen.visible { display: flex; }
+
+    /* ── Record Screen ───────────────── */
+    .record-screen {
+      align-items: center; justify-content: center;
+      padding: 20px; gap: 28px;
+    }
+    .status-label {
+      font-size: 13px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 2.5px; color: var(--text-dim); transition: color .2s;
+    }
+    .status-label.rec { color: var(--red); }
+    .timer {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 52px; font-weight: 500; letter-spacing: 2px;
+    }
+
+    /* Waveform */
+    .waveform {
+      width: 80%; max-width: 300px; height: 48px;
+      display: none; align-items: center; justify-content: center; gap: 3px;
+    }
+    .waveform.active { display: flex; }
+    .wave-bar {
+      width: 4px; border-radius: 2px; background: var(--accent);
+      opacity: 0.7; transition: height 0.08s ease;
+    }
+
+    .record-btn {
+      width: 130px; height: 130px; border-radius: 50%;
+      border: 3px solid var(--border); background: var(--surface);
+      cursor: pointer; display: flex; align-items: center;
+      justify-content: center; transition: all .3s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .record-btn .inner {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: var(--accent); transition: all .3s ease;
+    }
+    .record-btn.recording {
+      border-color: var(--red);
+      box-shadow: 0 0 0 8px rgba(248,113,113,.12);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    .record-btn.recording .inner {
+      width: 38px; height: 38px; border-radius: 10px; background: var(--red);
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 8px rgba(248,113,113,.12); }
+      50%     { box-shadow: 0 0 0 18px rgba(248,113,113,.04); }
+    }
+
+    .hint { font-size: 13px; color: var(--text-dim); text-align: center; line-height: 1.5; }
+
+    /* ── Feedback Screen ─────────────── */
+    .feedback-screen { padding: 0 20px 20px; gap: 16px; }
+    .score-hero {
+      text-align: center; padding: 32px 20px;
+      background: linear-gradient(135deg, var(--surface), var(--surface2));
+      border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .score-hero .score { font-size: 72px; font-weight: 700; line-height: 1; }
+    .score-hero .score.high { color: var(--accent); }
+    .score-hero .score.mid  { color: var(--orange); }
+    .score-hero .score.low  { color: var(--red); }
+    .score-hero .score-label {
+      font-size: 12px; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: 2px; margin-top: 4px;
+    }
+    .score-hero .summary { margin-top: 16px; font-size: 15px; line-height: 1.6; }
+
+    .highlights { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .hl-card {
+      padding: 16px; border-radius: var(--radius);
+      border: 1px solid var(--border); background: var(--surface);
+    }
+    .hl-card .label {
+      font-size: 11px; text-transform: uppercase;
+      letter-spacing: 1.5px; margin-bottom: 8px;
+    }
+    .hl-card.str .label { color: var(--accent); }
+    .hl-card.imp .label { color: var(--orange); }
+    .hl-card p { font-size: 14px; line-height: 1.5; }
+
+    .pf-card {
+      padding: 16px; border-radius: var(--radius);
+      border: 1px solid var(--border); background: var(--surface);
+    }
+    .pf-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .pf-head .nm { font-weight: 600; font-size: 15px; }
+    .pf-score {
+      font-family: 'JetBrains Mono', monospace; font-size: 14px;
+      font-weight: 600; padding: 4px 10px; border-radius: 8px;
+    }
+    .pf-score.high { background: rgba(110,231,183,.15); color: var(--accent); }
+    .pf-score.mid  { background: rgba(251,191,36,.15);  color: var(--orange); }
+    .pf-score.low  { background: rgba(248,113,113,.15); color: var(--red); }
+    .pf-card p { font-size: 14px; line-height: 1.6; color: var(--text-dim); }
+
+    .tx-section {
+      padding: 16px; border-radius: var(--radius);
+      border: 1px solid var(--border); background: var(--surface);
+    }
+    .tx-toggle {
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; font-weight: 600; font-size: 15px;
+    }
+    .tx-toggle .arrow { transition: transform .2s; color: var(--text-dim); font-size: 12px; }
+    .tx-toggle .arrow.open { transform: rotate(180deg); }
+    .tx-body {
+      display: none; margin-top: 12px; font-size: 13px;
+      line-height: 1.7; color: var(--text-dim);
+      max-height: 200px; overflow-y: auto;
+    }
+    .tx-body.open { display: block; }
+
+    .btn {
+      width: 100%; padding: 16px; border: 1px solid var(--border);
+      border-radius: var(--radius); background: var(--surface);
+      color: var(--text); font-family: inherit; font-size: 15px;
+      font-weight: 600; cursor: pointer; transition: all .2s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+    /* ── Settings ─────────────────────── */
+    .settings-screen { padding: 0 20px 20px; gap: 12px; }
+    .section-title {
+      font-size: 13px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 2px; color: var(--text-dim); padding: 8px 0 4px;
+    }
+    .pt {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 16px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .pt .info { flex: 1; }
+    .pt .nm { font-weight: 600; font-size: 15px; }
+    .pt .desc { font-size: 13px; color: var(--text-dim); line-height: 1.4; margin-top: 2px; }
+    .sw {
+      width: 48px; height: 28px; border-radius: 14px;
+      background: var(--border); position: relative;
+      flex-shrink: 0; transition: background .2s;
+    }
+    .sw::after {
+      content:''; width: 22px; height: 22px; border-radius: 50%;
+      background: var(--text-dim); position: absolute;
+      top: 3px; left: 3px; transition: all .2s;
+    }
+    .sw.on { background: var(--accent-dim); }
+    .sw.on::after { transform: translateX(20px); background: var(--accent); }
+
+    /* ── History ──────────────────────── */
+    .history-screen { padding: 0 20px 20px; gap: 12px; }
+    .sc {
+      padding: 16px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); cursor: pointer; transition: border-color .2s;
+    }
+    .sc:hover { border-color: var(--accent-dim); }
+    .sc-row { display: flex; justify-content: space-between; align-items: center; }
+    .sc-date { font-size: 13px; color: var(--text-dim); }
+    .sc-score { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; }
+    .sc-sum { font-size: 14px; color: var(--text-dim); line-height: 1.5; margin-top: 8px; }
+
+    /* ── Overlay ──────────────────────── */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(10,10,15,.88);
+      backdrop-filter: blur(12px); display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 24px; z-index: 100;
+    }
+    .overlay.visible { display: flex; }
+    .spinner {
+      width: 48px; height: 48px; border: 3px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ov-text { font-size: 15px; color: var(--text-dim); text-align: center; line-height: 1.6; }
+    .progress { width: 200px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 2px; background: var(--accent); width: 0%; transition: width .3s; }
+
+    /* ── Toast ────────────────────────── */
+    .toast {
+      position: fixed; bottom: 80px; left: 20px; right: 20px;
+      padding: 14px 16px; background: var(--surface2);
+      border: 1px solid var(--red); border-radius: var(--radius);
+      color: var(--red); font-size: 14px; text-align: center;
+      z-index: 200; transform: translateY(120%); transition: transform .3s;
+    }
+    .toast.visible { transform: translateY(0); }
+
+    /* ── Setup Banner ────────────────── */
+    .setup-banner {
+      margin: 0 20px; padding: 16px; background: rgba(251,191,36,.1);
+      border: 1px solid var(--orange); border-radius: var(--radius);
+      font-size: 14px; color: var(--orange); line-height: 1.5; text-align: center;
+    }
+    .setup-banner code {
+      display: block; margin-top: 8px; padding: 8px;
+      background: var(--surface); border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      color: var(--text); word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1><span>●</span> Speech Coach</h1>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnHistory">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSettings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- RECORD -->
+  <div class="screen record-screen visible" id="screenRecord">
+    <div class="status-label" id="statusLabel">Ready</div>
+    <div class="timer" id="timer">00:00</div>
+    <div class="waveform" id="waveform"></div>
+    <button class="record-btn" id="recordBtn"><div class="inner"></div></button>
+    <div class="hint" id="hint">Tap to start recording</div>
+  </div>
+
+  <!-- FEEDBACK -->
+  <div class="screen feedback-screen" id="screenFeedback"></div>
+
+  <!-- SETTINGS -->
+  <div class="screen settings-screen" id="screenSettings">
+    <div class="section-title">Evaluation Parameters</div>
+    <div id="paramList"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="screen history-screen" id="screenHistory">
+    <div class="section-title">Past Sessions</div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="spinner"></div>
+  <div class="ov-text" id="ovText">Processing…</div>
+  <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  ⚠️  PASTE YOUR APPS SCRIPT WEB APP URL BELOW  ⚠️
+// ═══════════════════════════════════════════════════════════
+var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx8yiuULmAH266PY0uepnHC4XcsR2oEY_ZGfd2QXDOjXevhab6iLRmRKgtsoXxKFqlT/exec';
+// ═══════════════════════════════════════════════════════════
+
+// ── Helpers ────────────────────────────────
+var $ = function(id) { return document.getElementById(id); };
+var screens = { record: $('screenRecord'), feedback: $('screenFeedback'), settings: $('screenSettings'), history: $('screenHistory') };
+function showScreen(n) {
+  Object.keys(screens).forEach(function(k) { screens[k].classList.remove('visible'); });
+  screens[n].classList.add('visible');
+  $('btnSettings').classList.toggle('active', n === 'settings');
+  $('btnHistory').classList.toggle('active', n === 'history');
+}
+function showToast(msg, dur) {
+  var t = $('toast'); t.textContent = msg; t.classList.add('visible');
+  setTimeout(function() { t.classList.remove('visible'); }, dur || 4000);
+}
+function showOverlay(text, pct) {
+  $('overlay').classList.add('visible');
+  $('ovText').textContent = text;
+  if (pct !== undefined) $('progressFill').style.width = pct + '%';
+}
+function hideOverlay() { $('overlay').classList.remove('visible'); }
+function esc(s) { if (!s) return ''; var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ── Check setup ────────────────────────────
+if (APPS_SCRIPT_URL === 'YOUR_APPS_SCRIPT_WEB_APP_URL_HERE') {
+  $('screenRecord').innerHTML = '<div class="setup-banner" style="margin-top:40px">' +
+    '⚠️ Setup Required<br>Open this HTML file and replace the URL on this line:' +
+    '<code>var APPS_SCRIPT_URL = \'YOUR_URL_HERE\';</code>' +
+    'with your deployed Apps Script web app URL.</div>';
+}
+
+// ── API Call ────────────────────────────────
+function apiCall(action, data, onSuccess, onError) {
+  var payload = Object.assign({ action: action }, data || {});
+  fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' }, // text/plain avoids CORS preflight
+    body: JSON.stringify(payload),
+    redirect: 'follow'
+  })
+  .then(function(resp) { return resp.json(); })
+  .then(function(json) {
+    if (json.success) { onSuccess(json.data); }
+    else { onError(new Error(json.error || 'Unknown error')); }
+  })
+  .catch(function(err) { onError(err); });
+}
+
+// ── Navigation ─────────────────────────────
+$('btnSettings').onclick = function() {
+  if (screens.settings.classList.contains('visible')) showScreen('record');
+  else { loadParams(); showScreen('settings'); }
+};
+$('btnHistory').onclick = function() {
+  if (screens.history.classList.contains('visible')) showScreen('record');
+  else { loadHistory(); showScreen('history'); }
+};
+
+// ── State ──────────────────────────────────
+var isRecording = false, mediaRecorder = null, audioChunks = [];
+var audioStream = null, startTime = null, timerInterval = null;
+var analyserNode = null, animFrame = null, parameters = [];
+
+// ── Waveform ───────────────────────────────
+(function() {
+  var c = $('waveform');
+  for (var i = 0; i < 32; i++) {
+    var b = document.createElement('div');
+    b.className = 'wave-bar'; b.style.height = '4px';
+    c.appendChild(b);
+  }
+})();
+function animateWave(an) {
+  var bars = $('waveform').children;
+  var buf = new Uint8Array(an.frequencyBinCount);
+  (function draw() {
+    if (!isRecording) return;
+    an.getByteFrequencyData(buf);
+    var step = Math.floor(buf.length / bars.length);
+    for (var i = 0; i < bars.length; i++) {
+      bars[i].style.height = Math.max(4, (buf[i * step] / 255) * 44) + 'px';
+    }
+    animFrame = requestAnimationFrame(draw);
+  })();
+}
+
+// ── Recording ──────────────────────────────
+$('recordBtn').onclick = function() {
+  if (isRecording) stopRec(); else startRec();
+};
+
+function startRec() {
+  navigator.mediaDevices.getUserMedia({ audio: true })
+  .then(function(stream) {
+    audioStream = stream;
+    audioChunks = [];
+
+    // Pick best MIME
+    var mime = '';
+    ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/aac',''].forEach(function(m) {
+      if (!mime && (!m || (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)))) mime = m;
+    });
+    var opts = mime ? { mimeType: mime } : {};
+    mediaRecorder = new MediaRecorder(stream, opts);
+
+    mediaRecorder.ondataavailable = function(e) {
+      if (e.data && e.data.size > 0) audioChunks.push(e.data);
+    };
+    mediaRecorder.onstop = function() { processAudio(); };
+    mediaRecorder.start(5000);
+
+    // Visualiser
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var src = ctx.createMediaStreamSource(stream);
+      analyserNode = ctx.createAnalyser();
+      analyserNode.fftSize = 128;
+      src.connect(analyserNode);
+      $('waveform').classList.add('active');
+      animateWave(analyserNode);
+    } catch(e) {}
+
+    isRecording = true;
+    startTime = Date.now();
+    $('recordBtn').classList.add('recording');
+    $('statusLabel').textContent = 'Recording';
+    $('statusLabel').classList.add('rec');
+    $('hint').textContent = 'Tap to stop & get feedback';
+
+    timerInterval = setInterval(function() {
+      var s = Math.floor((Date.now() - startTime) / 1000);
+      $('timer').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+    }, 250);
+  })
+  .catch(function(err) {
+    if (err.name === 'NotAllowedError')
+      showToast('Microphone blocked. Check Settings → Safari/Chrome → Microphone.');
+    else
+      showToast('Mic error: ' + err.message);
+  });
+}
+
+function stopRec() {
+  isRecording = false;
+  clearInterval(timerInterval);
+  if (animFrame) cancelAnimationFrame(animFrame);
+  $('waveform').classList.remove('active');
+  $('recordBtn').classList.remove('recording');
+  $('statusLabel').textContent = 'Processing';
+  $('statusLabel').classList.remove('rec');
+  $('hint').textContent = '';
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  if (audioStream) audioStream.getTracks().forEach(function(t) { t.stop(); });
+}
+
+function processAudio() {
+  var dur = Math.floor((Date.now() - startTime) / 1000);
+  if (audioChunks.length === 0 || dur < 3) {
+    showToast('Too short — speak for at least a few seconds.');
+    resetUI(); return;
+  }
+
+  var mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+  var blob = new Blob(audioChunks, { type: mime });
+  showOverlay('Preparing audio… (' + Math.round(blob.size/1024) + ' KB)', 10);
+
+  var reader = new FileReader();
+  reader.onloadend = function() {
+    var b64 = reader.result.split(',')[1];
+    showOverlay('Uploading & transcribing…', 30);
+
+    apiCall('processAudio',
+      { audioBase64: b64, durationSec: dur, mimeType: mime },
+      function(result) {
+        hideOverlay();
+        renderFeedback(result);
+        showScreen('feedback');
+        resetUI();
+      },
+      function(err) {
+        hideOverlay();
+        showToast('Error: ' + err.message);
+        resetUI();
+      }
+    );
+  };
+  reader.readAsDataURL(blob);
+}
+
+function resetUI() {
+  $('timer').textContent = '00:00';
+  $('statusLabel').textContent = 'Ready';
+  $('statusLabel').classList.remove('rec');
+  $('hint').textContent = 'Tap to start recording';
+}
+
+// ── Render Feedback ────────────────────────
+function renderFeedback(r) {
+  var cls = r.overallScore >= 7 ? 'high' : r.overallScore >= 5 ? 'mid' : 'low';
+  var h = '<div class="score-hero"><div class="score ' + cls + '">' + r.overallScore + '/10</div>' +
+    '<div class="score-label">Overall Score</div>' +
+    '<div class="summary">' + esc(r.summary) + '</div></div>' +
+    '<div class="highlights">' +
+    '<div class="hl-card str"><div class="label">▲ Strength</div><p>' + esc(r.topStrength) + '</p></div>' +
+    '<div class="hl-card imp"><div class="label">▼ Improve</div><p>' + esc(r.topImprovement) + '</p></div></div>';
+
+  if (r.fillerWordsFound) {
+    h += '<div class="pf-card"><div class="pf-head"><span class="nm">Filler Words</span></div><p>' + esc(r.fillerWordsFound) + '</p></div>';
+  }
+  if (r.parameters) {
+    r.parameters.forEach(function(p) {
+      var c = p.score >= 7 ? 'high' : p.score >= 5 ? 'mid' : 'low';
+      h += '<div class="pf-card"><div class="pf-head"><span class="nm">' + esc(p.name) + '</span>' +
+        '<span class="pf-score ' + c + '">' + p.score + '/10</span></div><p>' + esc(p.feedback) + '</p></div>';
+    });
+  }
+  if (r.transcript) {
+    h += '<div class="tx-section"><div class="tx-toggle" onclick="toggleTx()"><span>Full Transcript</span>' +
+      '<span class="arrow" id="txArrow">▼</span></div>' +
+      '<div class="tx-body" id="txBody">' + esc(r.transcript) + '</div></div>';
+  }
+  h += '<button class="btn primary" onclick="showScreen(\'record\')" style="margin-top:8px">New Session</button>';
+  $('screenFeedback').innerHTML = h;
+}
+function toggleTx() {
+  $('txBody').classList.toggle('open');
+  $('txArrow').classList.toggle('open');
+}
+
+// ── Parameters ─────────────────────────────
+function loadParams() {
+  $('paramList').innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:40px">Loading…</div>';
+  apiCall('getParameters', {},
+    function(p) { parameters = p; renderParams(); },
+    function() { showToast('Could not load parameters'); }
+  );
+}
+function renderParams() {
+  var h = '';
+  parameters.forEach(function(p) {
+    h += '<div class="pt" onclick="toggleParam(\'' + p.name.replace(/'/g,"\\'") + '\',' + (!p.active) + ')">' +
+      '<div class="info"><div class="nm">' + esc(p.name) + '</div><div class="desc">' + esc(p.description) + '</div></div>' +
+      '<div class="sw ' + (p.active ? 'on' : '') + '"></div></div>';
+  });
+  h += '<button class="btn" onclick="showScreen(\'record\')" style="margin-top:12px">← Back</button>';
+  $('paramList').innerHTML = h;
+}
+function toggleParam(name, state) {
+  var p = parameters.find(function(x) { return x.name === name; });
+  if (p) p.active = state;
+  renderParams();
+  apiCall('toggleParameter', { paramName: name, newState: state }, function() {},
+    function() { if (p) p.active = !state; renderParams(); showToast('Could not update'); }
+  );
+}
+
+// ── History ────────────────────────────────
+function loadHistory() {
+  $('historyList').innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:40px">Loading…</div>';
+  apiCall('getSessions', { limit: 20 },
+    function(sessions) {
+      if (!sessions || !sessions.length) {
+        $('historyList').innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:40px">No sessions yet</div>';
+        return;
+      }
+      window._sessions = sessions;
+      var h = '';
+      sessions.forEach(function(s, i) {
+        var dur = s.duration >= 60 ? Math.floor(s.duration/60) + 'm ' + (s.duration%60) + 's' : s.duration + 's';
+        var col = s.overallScore >= 7 ? 'var(--accent)' : s.overallScore >= 5 ? 'var(--orange)' : 'var(--red)';
+        h += '<div class="sc" onclick="showDetail(' + i + ')"><div class="sc-row">' +
+          '<div class="sc-date">' + esc(s.timestamp) + ' · ' + dur + '</div>' +
+          '<div class="sc-score" style="color:' + col + '">' + s.overallScore + '/10</div></div>' +
+          '<div class="sc-sum">' + esc(s.summary) + '</div></div>';
+      });
+      h += '<button class="btn" onclick="showScreen(\'record\')" style="margin-top:12px">← Back</button>';
+      $('historyList').innerHTML = h;
+    },
+    function() { $('historyList').innerHTML = '<div style="text-align:center;color:var(--red);padding:40px">Could not load</div>'; }
+  );
+}
+function showDetail(i) {
+  if (window._sessions && window._sessions[i]) {
+    renderFeedback(window._sessions[i].detail);
+    showScreen('feedback');
+  }
+}
+</script>
+</body>
+</html>
